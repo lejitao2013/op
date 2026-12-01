@@ -93,9 +93,9 @@ sed -i "s|ARMv8|ARMv8_lean|g" package/luci-app-amlogic/root/etc/config/amlogic
 git clone --depth=1 https://github.com/ximiTech/luci-app-msd_lite package/luci-app-msd_lite
 git clone --depth=1 https://github.com/ximiTech/msd_lite package/msd_lite
 
-# MosDNS
-git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
-git clone --depth=1 https://github.com/sbwml/luci-app-mosdns package/luci-app-mosdns
+# MosDNS 已停用（改用 OpenClash，避免 DNS 分流冲突）
+# git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
+# git clone --depth=1 https://github.com/sbwml/luci-app-mosdns package/luci-app-mosdns
 git clone --depth=1 https://github.com/sbwml/v2ray-geodata package/v2ray-geodata
 
 # Alist
@@ -198,3 +198,8 @@ if [ -f tools/dwarves/Makefile ] && ! grep -q 'CMAKE_BUILD_WITH_INSTALL_RPATH=ON
 else
     echo '::notice::tools/dwarves: 无需补丁'
 fi
+
+# 强制选中 OpenClash（防止被前置 defconfig 清除）
+cat >> .config <<EOF
+CONFIG_PACKAGE_luci-app-openclash=y
+EOF
