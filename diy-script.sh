@@ -119,8 +119,8 @@ cp -f $GITHUB_WORKSPACE/images/bg1.jpg files/www/luci-static/argon/background/bg
 git clone --depth=1 https://github.com/ximiTech/luci-app-msd_lite package/luci-app-msd_lite
 git clone --depth=1 https://github.com/ximiTech/msd_lite package/msd_lite
 
-# MosDNS 已停用（改用 OpenClash，避免 DNS 分流冲突）
-# git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
+# MosDNS 固件内停用（改用 OpenClash）；仅保留源码定义，消除 SSR Plus 依赖告警
+git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
 # git clone --depth=1 https://github.com/sbwml/luci-app-mosdns package/luci-app-mosdns
 # git clone --depth=1 https://github.com/sbwml/v2ray-geodata package/v2ray-geodata
 
@@ -261,4 +261,22 @@ if [ -f tools/dwarves/Makefile ] && ! grep -q 'CMAKE_BUILD_WITH_INSTALL_RPATH=ON
     echo '::notice::tools/dwarves: 已注入 CMAKE_BUILD_WITH_INSTALL_RPATH=ON'
 else
     echo '::notice::tools/dwarves: 无需补丁'
+fi
+
+# -------------------------------------------------------------------
+# 修复 OpenAppFilter 内核模块在 Linux 6.18 上的编译错误（幂等）
+# feeds 固定使用 2025-07-03 的源码，其中 oaf/src/app_filter.c 仍调用
+# 已在 6.16+ 移除的 del_timer_sync；改名为 timer_delete_sync 即可。
+# 在 Build/Compile 开头注入 sed，源码解压后、内核模块编译前完成替换。
+# -------------------------------------------------------------------
+OAF_MK="feeds/packages/net/open-app-filter/Makefile"
+if [ -f "$OAF_MK" ] && ! grep -q 'oaf-timer-api-fix' "$OAF_MK"; then
+    cat > /tmp/oaf-timer-fix.txt <<'EOF'
+	find $(PKG_BUILD_DIR)/oaf/src -maxdepth 1 -name '*.c' -exec sed -i 's/del_timer_sync/timer_delete_sync/g' {} +  # oaf-timer-api-fix
+EOF
+    sed -i '/^define Build\/Compile/r /tmp/oaf-timer-fix.txt' "$OAF_MK"
+    rm -f /tmp/oaf-timer-fix.txt
+    echo "::notice::open-app-filter: 已注入 Linux 6.18 timer API 兼容修复"
+else
+    echo "::notice::open-app-filter: 无需补丁"
 fi

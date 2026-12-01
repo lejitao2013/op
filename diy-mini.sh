@@ -93,8 +93,8 @@ sed -i "s|ARMv8|ARMv8_lean|g" package/luci-app-amlogic/root/etc/config/amlogic
 git clone --depth=1 https://github.com/ximiTech/luci-app-msd_lite package/luci-app-msd_lite
 git clone --depth=1 https://github.com/ximiTech/msd_lite package/msd_lite
 
-# MosDNS 已停用（改用 OpenClash，避免 DNS 分流冲突）
-# git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
+# MosDNS 固件内停用（改用 OpenClash）；仅保留源码定义，消除 SSR Plus 依赖告警
+git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdns
 # git clone --depth=1 https://github.com/sbwml/luci-app-mosdns package/luci-app-mosdns
 git clone --depth=1 https://github.com/sbwml/v2ray-geodata package/v2ray-geodata
 
