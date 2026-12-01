@@ -4,7 +4,7 @@
 sed -i 's/192.168.1.1/192.168.50.1/g' package/base-files/files/bin/config_generate
 
 # Clear the login password
-sed -i 's/$1$V4UetPzk$CYXluq4wUazHjmCDBCqXF.//g' openwrt/package/lean/default-settings/files/zzz-default-settings
+sed -i 's/$1$V4UetPzk$CYXluq4wUazHjmCDBCqXF.//g' package/lean/default-settings/files/zzz-default-settings
 
 # 更改默认 Shell 为 zsh
 # sed -i 's/\/bin\/ash/\/usr\/bin\/zsh/g' package/base-files/files/etc/passwd
@@ -13,7 +13,7 @@ sed -i 's/$1$V4UetPzk$CYXluq4wUazHjmCDBCqXF.//g' openwrt/package/lean/default-se
 sed -i 's/\/bin\/login/\/bin\/login -f root/' feeds/packages/utils/ttyd/files/ttyd.config
 
 # 删除ipv6前缀
-sed -i 's/auto//' package/base-files/luci2/bin/config_generate
+sed -i 's/auto//' package/base-files/files/bin/config_generate
 
 # 移除要替换的包
 rm -rf feeds/packages/net/mosdns
@@ -49,11 +49,14 @@ function git_sparse_clone() {
 git clone --depth=1 https://github.com/esirplayground/luci-app-poweroff package/luci-app-poweroff
 git clone --depth=1 https://github.com/Jason6111/luci-app-netdata package/luci-app-netdata
 git_sparse_clone main https://github.com/Lienol/openwrt-package luci-app-filebrowser luci-app-ssr-mudb-server
-git clone https://github.com/sbwml/packages_lang_golang -b 25.x feeds/packages/lang/golang
+# helloworld(dev 分支) 的 hysteria v2.13.0 在 go.work 中要求 go >= 1.26.0，
+# 25.x 分支提供的是 Go 1.25.14，会直接报 "go.work requires go >= 1.26.0" 导致编译失败
+git clone https://github.com/sbwml/packages_lang_golang -b 26.x feeds/packages/lang/golang
+test -f feeds/packages/lang/golang/golang/Makefile || { echo "::error::golang 工具链源码拉取失败"; exit 1; }
 
-# 科学上网插件
-git clone -b main https://github.com/xiaorouji/openwrt-passwall package/psw
-git clone https://github.com/xiaorouji/openwrt-passwall-packages package/pswcore
+# 科学上网插件（xiaorouji 账号下的仓库已迁移到 Openwrt-Passwall 组织）
+git clone -b main https://github.com/Openwrt-Passwall/openwrt-passwall package/psw
+git clone -b main https://github.com/Openwrt-Passwall/openwrt-passwall-packages package/pswcore
 git clone https://github.com/sbwml/openwrt_helloworld package/helloworld
 # git clone --depth=1 https://github.com/fw876/helloworld.git package/helloworld
 # git clone --depth=1 https://github.com/fw876/helloworld.git package/luci-app-ssr-plus
@@ -71,7 +74,13 @@ cp -f $GITHUB_WORKSPACE/images/bg1.jpg package/luci-theme-argon/htdocs/luci-stat
 # 晶晨宝盒
 rm -rf package/luci-app-amlogic
 git clone https://github.com/ophub/luci-app-amlogic.git package/luci-app-amlogic
-sed -i "s|firmware_repo.*|firmware_repo 'https://github.com/yasuis/op'|g" package/luci-app-amlogic/root/etc/config/amlogic
+# 上游仓库多了一层 luci-app-amlogic/ 子目录，用 find 定位，避免路径变动再次失效
+AMLOGIC_CONFIG="$(find package/luci-app-amlogic -type f -path '*/root/etc/config/amlogic' -print -quit)"
+if [ -n "${AMLOGIC_CONFIG}" ]; then
+  sed -i "s|firmware_repo.*|firmware_repo 'https://github.com/lejitao2013/op'|g" "${AMLOGIC_CONFIG}"
+else
+  echo "::warning::未找到 amlogic 配置文件，跳过固件仓库地址修改"
+fi
 # sed -i "s|kernel_path.*|kernel_path 'https://github.com/ophub/kernel'|g" package/luci-app-amlogic/root/etc/config/amlogic
 # sed -i "s|ARMv8|ARMv8_PLUS|g" package/luci-app-amlogic/root/etc/config/amlogic
 
@@ -129,7 +138,7 @@ sed -i "s/${orig_version}/R${date_version} by yasui/g" package/lean/default-sett
 sed -i '/uci commit system/i\uci set system.@system[0].hostname='OpenWrt'' package/lean/default-settings/files/zzz-default-settings
 
 # 修复 hostapd 报错
-cp -f $GITHUB_WORKSPACE/script/011-fix-mbo-modules-build.patch package/network/services/hostapd/patches/011-fix-mbo-modules-build.patch
+cp -f $GITHUB_WORKSPACE/scripts/011-fix-mbo-modules-build.patch package/network/services/hostapd/patches/011-fix-mbo-modules-build.patch
 
 # 修复 armv8 设备 xfsprogs 报错
 sed -i 's/TARGET_CFLAGS.*/TARGET_CFLAGS += -DHAVE_MAP_SYNC -D_LARGEFILE64_SOURCE/g' feeds/packages/utils/xfsprogs/Makefile

@@ -102,7 +102,8 @@ jobs:
       uses: HiGarfield/cachewrtbuild@main
       with:
         ccache: false
-        mixkey: ${{ env.SOURCE_REPO }}-${{ env.REPO_BRANCH }}-${{ env.DEVICE_TARGET }}-${{ env.DEVICE_SUBTARGET }}
+        # Go 工具链由 1.25 升级到 1.26，加后缀让旧缓存失效，避免复用旧版 host go
+        mixkey: ${{ env.SOURCE_REPO }}-${{ env.REPO_BRANCH }}-${{ env.DEVICE_TARGET }}-${{ env.DEVICE_SUBTARGET }}-go126
         prefix: ${{ env.OPENWRT_PATH }}
 
     - name: Install Feeds
