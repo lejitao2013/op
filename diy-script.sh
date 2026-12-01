@@ -167,3 +167,26 @@ find package/luci-theme-*/* -type f -name '*luci-theme-*' -print -exec sed -i '/
 
 ./scripts/feeds update -a
 ./scripts/feeds install -a
+
+# 修复 tools/dwarves 在 Ninja generator 下的 RPATH 重链接错误。
+# OpenWrt 自带的新版 CMake 会拒绝 "-DCMAKE_INSTALL_RPATH + Ninja" 组合，报
+# "requires changing an RPATH from the build tree, but this is not supported
+#  with the Ninja generator"。按 CMake 提示设置 CMAKE_BUILD_WITH_INSTALL_RPATH
+# 可跳过 relinking 检查（host 工具为静态链接，不依赖运行时 RPATH）。
+python3 - <<'PYEOF'
+import io
+
+p = "tools/dwarves/Makefile"
+s = io.open(p, encoding="utf-8").read()
+if "-DCMAKE_BUILD_WITH_INSTALL_RPATH" in s:
+    print("[diy] dwarves Makefile already patched")
+else:
+    needle = "\t-DCMAKE_SKIP_RPATH=FALSE"
+    if needle not in s:
+        print("[diy] warn: dwarves Makefile format changed, patch skipped")
+    else:
+        extra = "\t-DCMAKE_BUILD_WITH_INSTALL_RPATH=ON " + chr(92) + "\n"
+        s = s.replace(needle, extra + needle, 1)
+        io.open(p, "w", encoding="utf-8", newline="\n").write(s)
+        print("[diy] dwarves Makefile patched")
+PYEOF
