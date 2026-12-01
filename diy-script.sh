@@ -68,6 +68,8 @@ function git_sparse_clone() {
 # git clone --depth=1 -b openwrt-18.06 https://github.com/tty228/luci-app-wechatpush package/luci-app-serverchan
 git clone --depth=1 https://github.com/esirplayground/luci-app-poweroff package/luci-app-poweroff
 git clone --depth=1 https://github.com/Jason6111/luci-app-netdata package/luci-app-netdata
+# 应用过滤 OpenAppFilter：LuCI 界面 + appfilter 服务 + kmod-oaf 内核模块
+git clone --depth=1 https://github.com/destan19/OpenAppFilter.git package/OpenAppFilter
 git_sparse_clone main https://github.com/Lienol/openwrt-package luci-app-filebrowser luci-app-ssr-mudb-server
 git clone https://github.com/sbwml/packages_lang_golang -b 27.x feeds/packages/lang/golang
 
@@ -240,6 +242,12 @@ cat >> .config <<EOF
 CONFIG_PACKAGE_daed=y
 CONFIG_PACKAGE_luci-app-daede=y
 CONFIG_PACKAGE_luci-i18n-daede-zh-cn=y
+EOF
+
+# 强制选中 OAF 的服务与内核模块（luci-app-oaf 已在 config 中开启）
+cat >> .config <<EOF
+CONFIG_PACKAGE_appfilter=y
+CONFIG_PACKAGE_kmod-oaf=y
 EOF
 
 # 修复 tools/dwarves 在新版 CMake + Ninja 下的 RPATH 重链接错误（幂等，源码已修则自动跳过）
