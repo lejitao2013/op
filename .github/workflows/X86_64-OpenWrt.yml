@@ -191,7 +191,9 @@ jobs:
         allowUpdates: true
         tag: ${{ env.FIRMWARE_TAG }}
         token: ${{ secrets.GITHUB_TOKEN }}
-        artifacts: ${{ env.FIRMWARE_PATH }}/*
+        # 仅发布 EFI 镜像、combined 镜像与软件包仓库；其余产物不再进入 Release
+        artifacts: ${{ env.FIRMWARE_PATH }}/*combined-efi.img.gz,${{ env.FIRMWARE_PATH }}/*combined.img.gz,${{ env.FIRMWARE_PATH }}/Packages.tar.gz
+        removeArtifacts: true
         body: |
           **This is OpenWrt Firmware for ${{ env.FIRMWARE_TAG }}**
           ### 📒 固件信息
