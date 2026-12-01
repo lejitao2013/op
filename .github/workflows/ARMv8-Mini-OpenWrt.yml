@@ -5,6 +5,9 @@ on:
   schedule:
     - cron: 0 20 * * *
 
+permissions:
+  contents: write
+
 env:
   REPO_URL: https://github.com/coolsnowwolf/lede
   REPO_BRANCH: master
@@ -33,7 +36,7 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@main
+      uses: actions/checkout@v4
 
     - name: 释放磁盘空间
       uses: jlumbroso/free-disk-space@main
@@ -260,7 +263,7 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@main
+      uses: actions/checkout@v4
  
     - name: Initialization environment
       id: init

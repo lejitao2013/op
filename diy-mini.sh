@@ -190,3 +190,11 @@ sed -i 's/+kmod-fs-nfs-common-rpcsec//g' package/kernel/linux/modules/fs.mk
 
 ./scripts/feeds update -a
 ./scripts/feeds install -a
+
+# 修复 tools/dwarves 在新版 CMake + Ninja 下的 RPATH 重链接错误（幂等，源码已修则自动跳过）
+if [ -f tools/dwarves/Makefile ] && ! grep -q 'CMAKE_BUILD_WITH_INSTALL_RPATH=ON' tools/dwarves/Makefile; then
+    echo 'CMAKE_HOST_OPTIONS += -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON' >> tools/dwarves/Makefile
+    echo '::notice::tools/dwarves: 已注入 CMAKE_BUILD_WITH_INSTALL_RPATH=ON'
+else
+    echo '::notice::tools/dwarves: 无需补丁'
+fi
