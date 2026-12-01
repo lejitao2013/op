@@ -265,18 +265,19 @@ fi
 
 # -------------------------------------------------------------------
 # 修复 OpenAppFilter 内核模块在 Linux 6.18 上的编译错误（幂等）
-# feeds 固定使用 2025-07-03 的源码，其中 oaf/src/app_filter.c 仍调用
-# 已在 6.16+ 移除的 del_timer_sync；改名为 timer_delete_sync 即可。
+# feeds 固定使用 2025-07-03 的源码，仍调用 Linux 6.16+ 已移除/改名的
+# del_timer_sync / del_timer / from_timer，分别替换为
+# timer_delete_sync / timer_delete / timer_container_of（见 6.18 timer.h）。
 # 在 Build/Compile 开头注入 sed，源码解压后、内核模块编译前完成替换。
 # -------------------------------------------------------------------
 OAF_MK="feeds/packages/net/open-app-filter/Makefile"
 if [ -f "$OAF_MK" ] && ! grep -q 'oaf-timer-api-fix' "$OAF_MK"; then
     cat > /tmp/oaf-timer-fix.txt <<'EOF'
-	find $(PKG_BUILD_DIR)/oaf/src -maxdepth 1 -name '*.c' -exec sed -i 's/del_timer_sync/timer_delete_sync/g' {} +  # oaf-timer-api-fix
+	find $(PKG_BUILD_DIR)/oaf/src -maxdepth 1 -name '*.c' -exec sed -i -e 's/del_timer_sync/timer_delete_sync/g' -e 's/from_timer/timer_container_of/g' -e 's/del_timer/timer_delete/g' {} +  # oaf-timer-api-fix
 EOF
     sed -i '/^define Build\/Compile/r /tmp/oaf-timer-fix.txt' "$OAF_MK"
     rm -f /tmp/oaf-timer-fix.txt
-    echo "::notice::open-app-filter: 已注入 Linux 6.18 timer API 兼容修复"
+    echo "::notice::open-app-filter: 已注入 Linux 6.18 timer API 兼容修复（del_timer* / from_timer）"
 else
     echo "::notice::open-app-filter: 无需补丁"
 fi
