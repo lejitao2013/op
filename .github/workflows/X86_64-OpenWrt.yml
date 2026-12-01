@@ -189,7 +189,9 @@ jobs:
       with:
         name: R${{ env.DATE }} for ${{ env.FIRMWARE_TAG }}
         allowUpdates: true
-        tag: ${{ env.FIRMWARE_TAG }}
+        # 每次编译生成唯一 tag，避免覆盖历史版本；超出 6 个的旧版本由后续步骤清理
+        tag: ${{ env.FIRMWARE_TAG }}-R${{ github.run_number }}
+        commit: ${{ github.sha }}
         token: ${{ secrets.GITHUB_TOKEN }}
         # 仅发布 EFI 镜像、combined 镜像与软件包仓库；其余产物不再进入 Release
         artifacts: ${{ env.FIRMWARE_PATH }}/*combined-efi.img.gz,${{ env.FIRMWARE_PATH }}/*combined.img.gz,${{ env.FIRMWARE_PATH }}/Packages.tar.gz
@@ -201,7 +203,7 @@ jobs:
           - ⚽ 固件源码: ${{ env.REPO_URL }}
           - 💝 源码分支: ${{ env.REPO_BRANCH }}
           - 🚀 内核版本: ${{ env.KERNEL }}
-          - 🌐 默认地址: 192.168.100.1
+          - 🌐 默认地址: 192.168.50.1
           - 🔑 默认密码: password
           ### 🧊 固件版本
           - 固件编译前最后一次➦[主源码](${{ env.REPO_URL }})更新记录
@@ -209,3 +211,35 @@ jobs:
           - ${{ env.COMMIT_DATE }}
           - ${{ env.COMMIT_MESSAGE }}
           - ${{ env.COMMIT_HASH }}
+
+    - name: Keep Latest 6 Releases
+      if: steps.compile.outputs.status == 'success' && env.FIRMWARE_RELEASE == 'true'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        REPO: ${{ github.repository }}
+        PREFIX: ${{ env.FIRMWARE_TAG }}
+        KEEP: 6
+      run: |
+        set -uo pipefail
+        api="https://api.github.com/repos/${REPO}"
+        auth=(-H "Authorization: Bearer ${GH_TOKEN}" -H "Accept: application/vnd.github+json")
+        # 按创建时间倒序列出本机型 Release，第 KEEP+1 个及更旧的删除
+        curl -fsSL "${auth[@]}" "${api}/releases?per_page=100" \
+          | jq -r --arg p "${PREFIX}" --argjson k "${KEEP}" \
+              '[.[] | select(.tag_name | startswith($p))] | sort_by(.created_at) | reverse | to_entries | .[] | select(.key >= $k) | "\(.value.id)\t\(.value.tag_name)"' \
+          > /tmp/old_releases.tsv || {
+          echo "::warning::获取 Release 列表失败，跳过本次清理"
+          exit 0
+        }
+        if [ ! -s /tmp/old_releases.tsv ]; then
+          echo "::notice::本机型 Release 未超过 ${KEEP} 个，无需清理"
+          exit 0
+        fi
+        while IFS=$'\t' read -r rid tag; do
+          [ -z "${rid}" ] && continue
+          echo "删除旧 Release: ${tag} (id=${rid})"
+          curl -fsS -X DELETE "${auth[@]}" "${api}/releases/${rid}" \
+            || echo "::warning::删除 Release ${tag} 失败"
+          curl -fsS -X DELETE "${auth[@]}" "${api}/git/refs/tags/${tag}" \
+            || echo "::notice::tag ${tag} 已不存在或无需删除"
+        done < /tmp/old_releases.tsv

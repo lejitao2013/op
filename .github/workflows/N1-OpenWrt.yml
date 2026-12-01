@@ -194,7 +194,7 @@ jobs:
           - ⚽ 固件源码: ${{ env.REPO_URL }}
           - 💝 源码分支: ${{ env.REPO_BRANCH }}
           - 🚀 内核版本: ${{ env.KERNEL }}
-          - 🌐 默认地址: 192.168.100.1
+          - 🌐 默认地址: 192.168.50.1
           - 🔑 默认密码: password
           ### 🍻 安装与更新
           - 用balenaEtcher写入U盘，U盘启动后在终端输入'install-to-emmc.sh'即可安装到eMMC
