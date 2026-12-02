@@ -136,6 +136,13 @@ jobs:
       run: |
         cd $OPENWRT_PATH
         make defconfig
+        # 自检：OpenAppFilter 的 LuCI 界面必须被选中，避免 Kconfig 递归依赖静默丢弃界面包
+        if ! grep -q '^CONFIG_PACKAGE_luci-app-oaf=y' .config; then
+          echo "::error::luci-app-oaf 未被选中，OpenAppFilter 界面不会进入固件"
+          grep -E 'CONFIG_PACKAGE_(luci-app-oaf|appfilter|kmod-oaf)' .config || true
+          exit 1
+        fi
+        echo "::notice::luci-app-oaf 已选中，OpenAppFilter 界面会进入固件"
         make download -j8
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;

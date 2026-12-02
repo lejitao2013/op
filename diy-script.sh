@@ -68,8 +68,13 @@ function git_sparse_clone() {
 # git clone --depth=1 -b openwrt-18.06 https://github.com/tty228/luci-app-wechatpush package/luci-app-serverchan
 git clone --depth=1 https://github.com/esirplayground/luci-app-poweroff package/luci-app-poweroff
 git clone --depth=1 https://github.com/Jason6111/luci-app-netdata package/luci-app-netdata
-# 应用过滤 OpenAppFilter：LuCI 界面 + appfilter 服务 + kmod-oaf 内核模块
+# 应用过滤 OpenAppFilter：只保留官方 LuCI 界面 luci-app-oaf
+# 服务 appfilter 与内核模块 kmod-oaf 统一使用 feeds/packages/net/open-app-filter
+# （已注入 Linux 6.18 timer API 兼容补丁）。若同时保留 clone 里的 oaf / open-app-filter，
+# kmod-oaf 与 appfilter 会被重复定义，Kconfig 出现递归依赖，
+# 导致依赖它们的 luci-app-oaf 在 make defconfig 时被丢弃、LuCI 里看不到菜单。
 git clone --depth=1 https://github.com/destan19/OpenAppFilter.git package/OpenAppFilter
+rm -rf package/OpenAppFilter/oaf package/OpenAppFilter/open-app-filter
 git_sparse_clone main https://github.com/Lienol/openwrt-package luci-app-filebrowser luci-app-ssr-mudb-server
 git clone https://github.com/sbwml/packages_lang_golang -b 27.x feeds/packages/lang/golang
 
@@ -244,8 +249,9 @@ CONFIG_PACKAGE_luci-app-daede=y
 CONFIG_PACKAGE_luci-i18n-daede-zh-cn=y
 EOF
 
-# 强制选中 OAF 的服务与内核模块（luci-app-oaf 已在 config 中开启）
+# 强制选中 OAF 的 LuCI 界面、服务与内核模块（防止被 defconfig 清除）
 cat >> .config <<EOF
+CONFIG_PACKAGE_luci-app-oaf=y
 CONFIG_PACKAGE_appfilter=y
 CONFIG_PACKAGE_kmod-oaf=y
 EOF
