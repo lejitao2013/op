@@ -4,8 +4,18 @@ cp -f $GITHUB_WORKSPACE/feeds.conf.default feeds.conf.default
 rm -rf feeds/helloworld package/feeds/helloworld feeds/smpackage package/feeds/smpackage
 ./scripts/feeds update -a
 
+# 移除 Lean packages feed 里锁死 2025-07-03 的旧版 OpenAppFilter 定义（v6.1.4）。
+# 界面 / 服务 / 内核模块统一改由 destan19/OpenAppFilter 官方默认分支提供，
+# 以后每次编译自动跟随官方最新版；不移除则 kmod-oaf / appfilter 会被重复定义，
+# Kconfig 出现递归依赖，导致 luci-app-oaf 在 defconfig 时被静默丢弃。
+rm -rf feeds/packages/net/open-app-filter
+rm -rf package/feeds/packages/open-app-filter
+
 # 修改默认IP
 sed -i 's/192.168.1.1/192.168.50.1/g' package/base-files/files/bin/config_generate
+
+# 修改默认主机名（不能为纯数字，也不能使用中文）
+sed -i "/^uci commit system/i uci set system.@system[0].hostname='lejitao-router'" package/lean/default-settings/files/zzz-default-settings
 
 # 更改默认 Shell 为 zsh
 # sed -i 's/\/bin\/ash/\/usr\/bin\/zsh/g' package/base-files/files/etc/passwd
@@ -68,13 +78,14 @@ function git_sparse_clone() {
 # git clone --depth=1 -b openwrt-18.06 https://github.com/tty228/luci-app-wechatpush package/luci-app-serverchan
 git clone --depth=1 https://github.com/esirplayground/luci-app-poweroff package/luci-app-poweroff
 git clone --depth=1 https://github.com/Jason6111/luci-app-netdata package/luci-app-netdata
-# 应用过滤 OpenAppFilter：只保留官方 LuCI 界面 luci-app-oaf
-# 服务 appfilter 与内核模块 kmod-oaf 统一使用 feeds/packages/net/open-app-filter
-# （已注入 Linux 6.18 timer API 兼容补丁）。若同时保留 clone 里的 oaf / open-app-filter，
-# kmod-oaf 与 appfilter 会被重复定义，Kconfig 出现递归依赖，
-# 导致依赖它们的 luci-app-oaf 在 make defconfig 时被丢弃、LuCI 里看不到菜单。
+# 应用过滤 OpenAppFilter：界面 luci-app-oaf / 服务 appfilter / 内核模块 kmod-oaf
+# 全部来自官方仓库 https://github.com/destan19/OpenAppFilter 的默认分支，
+# 不锁版本，以后每次编译自动拉取官方最新版（当前 v7.0 / appfilter 7.0.3）。
+# Lean feeds 的旧版定义已在脚本开头移除，避免重复定义。
+# 官方源码自带 Linux 6.15+ timer_shutdown_sync、6.4+ class_create 兼容分支，
+# 且 appfilter 包自带 /usr/share/rpcd/acl.d/luci-app-oaf.json（App 管理授权），
+# 因此不再需要旧的 6.18 timer API 注入补丁。
 git clone --depth=1 https://github.com/destan19/OpenAppFilter.git package/OpenAppFilter
-rm -rf package/OpenAppFilter/oaf package/OpenAppFilter/open-app-filter
 git_sparse_clone main https://github.com/Lienol/openwrt-package luci-app-filebrowser luci-app-ssr-mudb-server
 git clone https://github.com/sbwml/packages_lang_golang -b 27.x feeds/packages/lang/golang
 
@@ -161,10 +172,12 @@ sed -i 's/TARGET_rockchip/TARGET_rockchip\|\|TARGET_armsr/g' package/lean/autoco
 # 修改本地时间格式
 sed -i 's/os.date()/os.date("%a %Y-%m-%d %H:%M:%S")/g' package/lean/autocore/files/*/index.htm
 
-# 修改版本为编译日期
-date_version=$(date +"%y.%m.%d")
-sed -i "/DISTRIB_REVISION/c\sed -i \"s/DISTRIB_REVISION='.*'/DISTRIB_REVISION='R${date_version} by yasui  '/g\" /etc/openwrt_release" package/lean/default-settings/files/zzz-default-settings
-sed -i "/DISTRIB_DESCRIPTION/c\sed -i \"s/DISTRIB_DESCRIPTION='.*'/DISTRIB_DESCRIPTION='LEDE '/g\" /etc/openwrt_release" package/lean/default-settings/files/zzz-default-settings
+# 版本号 / 发行版描述里显示自己的名字（替换上游留下的旧版本号与 LEDE 字样）
+BUILD_SIGN="lejitao build $(TZ=UTC-8 date '+%Y.%m.%d') @ OpenWrt"
+sed -i "/DISTRIB_REVISION/c\sed -i \"s/DISTRIB_REVISION='.*'/DISTRIB_REVISION='${BUILD_SIGN} '/g\" /etc/openwrt_release" package/lean/default-settings/files/zzz-default-settings
+sed -i "/DISTRIB_DESCRIPTION/c\sed -i \"s/DISTRIB_DESCRIPTION='.*'/DISTRIB_DESCRIPTION='${BUILD_SIGN} '/g\" /etc/openwrt_release" package/lean/default-settings/files/zzz-default-settings
+# 顺带把 os-release 等位置残留的 LEDE 字样一并替换，避免各处显示不一致
+sed -i "s/LEDE /${BUILD_SIGN} /g" package/lean/default-settings/files/zzz-default-settings
 
 # 修复 hostapd 报错
 # cp -f $GITHUB_WORKSPACE/script/011-fix-mbo-modules-build.patch package/network/services/hostapd/patches/011-fix-mbo-modules-build.patch
@@ -269,21 +282,6 @@ else
     echo '::notice::tools/dwarves: 无需补丁'
 fi
 
-# -------------------------------------------------------------------
-# 修复 OpenAppFilter 内核模块在 Linux 6.18 上的编译错误（幂等）
-# feeds 固定使用 2025-07-03 的源码，仍调用 Linux 6.16+ 已移除/改名的
-# del_timer_sync / del_timer / from_timer，分别替换为
-# timer_delete_sync / timer_delete / timer_container_of（见 6.18 timer.h）。
-# 在 Build/Compile 开头注入 sed，源码解压后、内核模块编译前完成替换。
-# -------------------------------------------------------------------
-OAF_MK="feeds/packages/net/open-app-filter/Makefile"
-if [ -f "$OAF_MK" ] && ! grep -q 'oaf-timer-api-fix' "$OAF_MK"; then
-    cat > /tmp/oaf-timer-fix.txt <<'EOF'
-	find $(PKG_BUILD_DIR)/oaf/src -maxdepth 1 -name '*.c' -exec sed -i -e 's/del_timer_sync/timer_delete_sync/g' -e 's/from_timer/timer_container_of/g' -e 's/del_timer/timer_delete/g' {} +  # oaf-timer-api-fix
-EOF
-    sed -i '/^define Build\/Compile/r /tmp/oaf-timer-fix.txt' "$OAF_MK"
-    rm -f /tmp/oaf-timer-fix.txt
-    echo "::notice::open-app-filter: 已注入 Linux 6.18 timer API 兼容修复（del_timer* / from_timer）"
-else
-    echo "::notice::open-app-filter: 无需补丁"
-fi
+# OpenAppFilter 三件套现全部来自 destan19/OpenAppFilter 官方默认分支，
+# 源码自带 6.15+ timer_shutdown_sync / 6.4+ class_create 兼容分支，
+# 旧的 Linux 6.18 timer API 注入补丁已随 feeds 旧包一并移除。

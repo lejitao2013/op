@@ -174,6 +174,13 @@ jobs:
       if: steps.compile.outputs.status == 'success'
       run: |
         cd $OPENWRT_PATH/bin/targets/*/*
+        # 验收：官方 OpenAppFilter 自带的 rpcd ACL 授权文件必须进入 rootfs（App / OPAssistant 管理必需）
+        OAF_ACL_HIT="$(find $OPENWRT_PATH/build_dir -maxdepth 10 -path '*/root-*/usr/share/rpcd/acl.d/luci-app-oaf.json' -print -quit 2>/dev/null || true)"
+        if [ -n "$OAF_ACL_HIT" ]; then
+          echo "::notice::OAF ACL 授权文件已进入 rootfs，App 管理可用: $OAF_ACL_HIT"
+        else
+          echo "::warning::未在 rootfs 中找到 OAF ACL 授权文件，App 管理可能不可用"
+        fi
         cat sha256sums
         cp $OPENWRT_PATH/.config build.config
         mkdir -p packages

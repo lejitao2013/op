@@ -120,10 +120,14 @@ sed -i 's/TARGET_rockchip/TARGET_rockchip\|\|TARGET_armsr/g' package/lean/autoco
 # 修改本地时间格式
 sed -i 's/os.date()/os.date("%a %Y-%m-%d %H:%M:%S")/g' package/lean/autocore/files/*/index.htm
 
-# 修改版本为编译日期
-date_version=$(date +"%y.%m.%d")
-orig_version=$(cat "package/lean/default-settings/files/zzz-default-settings" | grep DISTRIB_REVISION= | awk -F "'" '{print $2}')
-sed -i "s/${orig_version}/R${date_version} by yasui/g" package/lean/default-settings/files/zzz-default-settings
+# 修改默认主机名（不能为纯数字，也不能使用中文）
+sed -i "/^uci commit system/i uci set system.@system[0].hostname='lejitao-router'" package/lean/default-settings/files/zzz-default-settings
+
+# 版本号 / 发行版描述里显示自己的名字（与 X86_64 完全一致）
+BUILD_SIGN="lejitao build $(TZ=UTC-8 date '+%Y.%m.%d') @ OpenWrt"
+sed -i "/DISTRIB_REVISION/c\sed -i \"s/DISTRIB_REVISION='.*'/DISTRIB_REVISION='${BUILD_SIGN} '/g\" /etc/openwrt_release" package/lean/default-settings/files/zzz-default-settings
+sed -i "/DISTRIB_DESCRIPTION/c\sed -i \"s/DISTRIB_DESCRIPTION='.*'/DISTRIB_DESCRIPTION='${BUILD_SIGN} '/g\" /etc/openwrt_release" package/lean/default-settings/files/zzz-default-settings
+sed -i "s/LEDE /${BUILD_SIGN} /g" package/lean/default-settings/files/zzz-default-settings
 
 # 修复 hostapd 报错
 # cp -f $GITHUB_WORKSPACE/script/011-fix-mbo-modules-build.patch package/network/services/hostapd/patches/011-fix-mbo-modules-build.patch
