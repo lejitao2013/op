@@ -121,7 +121,7 @@ sed -i 's/TARGET_rockchip/TARGET_rockchip\|\|TARGET_armsr/g' package/lean/autoco
 sed -i 's/os.date()/os.date("%a %Y-%m-%d %H:%M:%S")/g' package/lean/autocore/files/*/index.htm
 
 # 修改默认主机名（不能为纯数字，也不能使用中文）
-sed -i "/^uci commit system/i uci set system.@system[0].hostname='lejitao-router'" package/lean/default-settings/files/zzz-default-settings
+sed -i "/^uci commit system/i uci set system.@system[0].hostname='Openwrt'" package/lean/default-settings/files/zzz-default-settings
 
 # 版本号 / 发行版描述里显示自己的名字（与 X86_64 完全一致）
 BUILD_SIGN="lejitao build $(TZ=UTC-8 date '+%Y.%m.%d') @ OpenWrt"

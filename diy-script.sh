@@ -15,7 +15,7 @@ rm -rf package/feeds/packages/open-app-filter
 sed -i 's/192.168.1.1/192.168.50.1/g' package/base-files/files/bin/config_generate
 
 # 修改默认主机名（不能为纯数字，也不能使用中文）
-sed -i "/^uci commit system/i uci set system.@system[0].hostname='lejitao-router'" package/lean/default-settings/files/zzz-default-settings
+sed -i "/^uci commit system/i uci set system.@system[0].hostname='Openwrt'" package/lean/default-settings/files/zzz-default-settings
 
 # 更改默认 Shell 为 zsh
 # sed -i 's/\/bin\/ash/\/usr\/bin\/zsh/g' package/base-files/files/etc/passwd
