@@ -173,7 +173,7 @@ sed -i 's/TARGET_rockchip/TARGET_rockchip\|\|TARGET_armsr/g' package/lean/autoco
 sed -i 's/os.date()/os.date("%a %Y-%m-%d %H:%M:%S")/g' package/lean/autocore/files/*/index.htm
 
 # 版本号 / 发行版描述里显示自己的名字（替换上游留下的旧版本号与 LEDE 字样）
-BUILD_SIGN="lejitao build $(TZ=UTC-8 date '+%Y.%m.%d') @ OpenWrt"
+BUILD_SIGN="EagleFlight build $(TZ=UTC-8 date '+%Y.%m.%d') @ OpenWrt"
 sed -i "/DISTRIB_REVISION/c\sed -i \"s/DISTRIB_REVISION='.*'/DISTRIB_REVISION='${BUILD_SIGN} '/g\" /etc/openwrt_release" package/lean/default-settings/files/zzz-default-settings
 sed -i "/DISTRIB_DESCRIPTION/c\sed -i \"s/DISTRIB_DESCRIPTION='.*'/DISTRIB_DESCRIPTION='${BUILD_SIGN} '/g\" /etc/openwrt_release" package/lean/default-settings/files/zzz-default-settings
 # 顺带把 os-release 等位置残留的 LEDE 字样一并替换，避免各处显示不一致
