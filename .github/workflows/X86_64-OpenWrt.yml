@@ -3,7 +3,8 @@ name: X86_64 OpenWrt
 on:
   workflow_dispatch:
   schedule:
-    - cron: 0 19 * * *
+    # GitHub Actions 的 cron 使用 UTC：每月 1 号 01:00 UTC = 北京时间 09:00
+    - cron: 0 1 1 * *
 
 permissions:
   contents: write
