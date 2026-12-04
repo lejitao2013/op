@@ -1,9 +1,9 @@
 name: ARMv8 Mini OpenWrt
 
+# 此机型已停用：本项目只编译 X86_64 OpenWrt。
+# 已移除定时触发；Build 作业的 if: false 守卫确保手动触发或重新启用也不会编译。
 on:
   workflow_dispatch:
-  schedule:
-    - cron: 0 20 * * *
 
 permissions:
   contents: write
@@ -24,6 +24,7 @@ env:
 
 jobs:
   Build:
+    if: false
     runs-on: ubuntu-22.04
 
     outputs:
