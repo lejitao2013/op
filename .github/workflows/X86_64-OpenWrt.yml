@@ -143,6 +143,13 @@ jobs:
     - name: Download DL Package
       run: |
         cd $OPENWRT_PATH
+        # 强制重建包元数据缓存：新加入的本地包可能晚于 feeds install 生成的 tmp 缓存，
+        # 不清缓存时 make defconfig 会跳过重扫，导致本地包在 Kconfig 里根本没有符号。
+        rm -rf tmp
+        echo "::group::luci-app-vmtools 本地包诊断"
+        ls -la package/luci-app-vmtools/ || true
+        grep -n 'BuildPackage' package/luci-app-vmtools/Makefile || true
+        echo "::endgroup::"
         make defconfig
         # 自检：OpenAppFilter 的 LuCI 界面必须被选中，避免 Kconfig 递归依赖静默丢弃界面包
         if ! grep -q '^CONFIG_PACKAGE_luci-app-oaf=y' .config; then
@@ -163,6 +170,8 @@ jobs:
         if ! grep -q '^CONFIG_PACKAGE_luci-app-vmtools=y' .config; then
           echo "::error::luci-app-vmtools 未被选中，VMware Tools 界面不会进入固件"
           grep -E 'CONFIG_PACKAGE_(luci-app-vmtools|open-vm-tools)' .config || true
+          grep -n 'PACKAGE_luci-app-vmtools' tmp/.config-package.in | head -20 || true
+          ls -la package/luci-app-vmtools/ || true
           exit 1
         fi
         echo "::notice::luci-app-vmtools 已选中，VMware Tools 界面会进入固件"
