@@ -274,9 +274,10 @@ cat >> .config <<EOF
 CONFIG_PACKAGE_luci-app-openclash=y
 EOF
 
-# 强制选中 VMware Tools（防止被前置 defconfig 清除）
+# 强制选中 VMware Tools 及 LuCI 界面（防止被前置 defconfig 清除）
 cat >> .config <<EOF
 CONFIG_PACKAGE_open-vm-tools=y
+CONFIG_PACKAGE_luci-app-vmtools=y
 EOF
 
 # 修复 tools/dwarves 在新版 CMake + Ninja 下的 RPATH 重链接错误（幂等，源码已修则自动跳过）
