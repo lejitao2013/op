@@ -229,6 +229,16 @@ jobs:
           fw_rename "$f" "${PREFIX}_${f}"
         done
         fw_rename "Packages.tar.gz" "${PREFIX}_Packages.tar.gz"
+        # x86_64 没有独立的 sysupgrade 产物：该平台 sysupgrade 是整盘写入 combined 镜像
+        # （platform_check_image 校验 MBR magic eb48/eb63，platform_do_upgrade 用 dd 写整盘）。
+        # 额外产出一份命名明确的升级镜像，便于在 LuCI「系统 -> 备份/升级」中直接选用。
+        if [ -f "${PREFIX}_combined.img.gz" ]; then
+          cp -f "${PREFIX}_combined.img.gz" "${PREFIX}_sysupgrade.img.gz"
+          echo "::notice::已生成 sysupgrade 镜像: ${PREFIX}_sysupgrade.img.gz（内容同 combined.img.gz，BIOS/MBR 引导版）"
+        else
+          echo "::error::未找到 combined.img.gz，无法生成 sysupgrade 镜像"
+          exit 1
+        fi
         echo "FIRMWARE_PATH=$PWD" >> $GITHUB_ENV
 
     - name: Upload Firmware To Artifact
@@ -248,8 +258,8 @@ jobs:
         tag: ${{ env.FIRMWARE_TAG }}-R${{ github.run_number }}
         commit: ${{ github.sha }}
         token: ${{ secrets.GITHUB_TOKEN }}
-        # 仅发布 EFI 镜像、combined 镜像与软件包仓库；其余产物不再进入 Release
-        artifacts: ${{ env.FIRMWARE_PATH }}/*combined-efi.img.gz,${{ env.FIRMWARE_PATH }}/*combined.img.gz,${{ env.FIRMWARE_PATH }}/*Packages.tar.gz
+        # 仅发布 EFI 镜像、combined 镜像、sysupgrade 镜像与软件包仓库；其余产物不再进入 Release
+        artifacts: ${{ env.FIRMWARE_PATH }}/*combined-efi.img.gz,${{ env.FIRMWARE_PATH }}/*combined.img.gz,${{ env.FIRMWARE_PATH }}/*sysupgrade.img.gz,${{ env.FIRMWARE_PATH }}/*Packages.tar.gz
         removeArtifacts: true
         body: |
           **This is OpenWrt Firmware for ${{ env.FIRMWARE_TAG }}**
@@ -260,6 +270,7 @@ jobs:
           - 🚀 内核版本: ${{ env.KERNEL }}
           - 🌐 默认地址: 192.168.50.1
           - 🔑 默认密码: password
+          - 🔄 升级镜像: `*_sysupgrade.img.gz`（x86_64 的 sysupgrade 即整盘 combined 镜像，内容与 `*_combined.img.gz` 相同；BIOS/MBR 引导用此文件，UEFI/GPT 引导请改用 `*_combined-efi.img.gz`）
           ### 🧊 固件版本
           - 固件编译前最后一次➦[主源码](${{ env.REPO_URL }})更新记录
           - ${{ env.COMMIT_AUTHOR }}
