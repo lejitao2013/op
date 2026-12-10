@@ -151,6 +151,17 @@ jobs:
           exit 1
         fi
         echo "::notice::open-vm-tools 已选中，VMware Tools 会进入固件"
+
+        # 自检：多线多拨与 MultiWAN 管理器必须不进入固件
+        # luci-app-syncdial 依赖 luci-app-mwan3，三者需同时关闭，否则 defconfig 会递归拉回
+        for pkg in luci-app-syncdial luci-app-mwan3 luci-app-mwan3helper; do
+          if grep -q "^CONFIG_PACKAGE_${pkg}=y" .config; then
+            echo "::error::${pkg} 仍被选中，多线多拨 / MultiWAN 管理器未成功取消"
+            grep -E '^CONFIG_PACKAGE_(luci-app-syncdial|luci-app-mwan3|luci-app-mwan3helper)=' .config || true
+            exit 1
+          fi
+        done
+        echo "::notice::多线多拨与 MultiWAN 管理器已取消（syncdial / mwan3 / helper 均未选中）"
         make download -j8
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
