@@ -4,6 +4,38 @@ cp -f $GITHUB_WORKSPACE/feeds.conf.default feeds.conf.default
 rm -rf feeds/helloworld package/feeds/helloworld feeds/smpackage package/feeds/smpackage
 ./scripts/feeds update -a
 
+# -------------------------------------------------------------------
+# 修复 apk 包格式下 Perl 模块版本号非法（上游 2026-12 起由 ipk 改用 apk）
+# coolsnowwolf/packages 的 lang/perl/perlmod.mk 会给每个 Perl 模块的版本
+# 追加 "+perl5.28"，例如 perl-http-date 变成 6.05+perl5.28-r2。apk mkpkg
+# 的 version 字段不接受 "+"，会报 "package version is invalid" 并中断整个
+# world 编译（Run 48594046399 即因此失败）。这里去掉那行赋值，版本回落为
+# 合法的 6.05-r2；PKG_SOURCE / PKG_BUILD_DIR 在 include 之前已用 := 展开，
+# 不受影响。幂等：上游若已自行适配 apk 则自动跳过。
+# -------------------------------------------------------------------
+python3 - <<'PY'
+from pathlib import Path
+
+fixed = 0
+for p in Path("feeds/packages").glob("**/perlmod.mk"):
+    lines = p.read_text().splitlines(True)
+    out = [
+        ("# apk version must not contain '+': perl version suffix removed\n"
+         if "+perl$(PERL_VERSION2)" in line else line)
+        for line in lines
+    ]
+    if out != lines:
+        p.write_text("".join(out))
+        fixed += 1
+        print("::notice::已修复 Perl 版本号: %s" % p)
+
+left = [str(p) for p in Path("feeds/packages").glob("**/perlmod.mk")
+        if "+perl$(PERL_VERSION2)" in p.read_text()]
+if left:
+    raise SystemExit("::error::perlmod.mk 仍含非法版本后缀: %s" % left)
+print("::notice::Perl 版本号检查通过（修复 %d 处，无残留 '+' 后缀）" % fixed)
+PY
+
 # 移除 Lean packages feed 里锁死 2025-07-03 的旧版 OpenAppFilter 定义（v6.1.4）。
 # 界面 / 服务 / 内核模块统一改由 destan19/OpenAppFilter 官方默认分支提供，
 # 以后每次编译自动跟随官方最新版；不移除则 kmod-oaf / appfilter 会被重复定义，
