@@ -150,9 +150,11 @@ git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdn
 git_sparse_clone main https://github.com/linkease/nas-packages-luci luci/luci-app-ddnsto
 git_sparse_clone master https://github.com/linkease/nas-packages network/services/ddnsto
 
-# iStore
-git_sparse_clone main https://github.com/linkease/istore-ui app-store-ui
-git_sparse_clone main https://github.com/linkease/istore luci
+# iStore 官方商店改由 feeds.conf.default 的 istore feed 提供（官方推荐集成方式）。
+# 旧写法把包 clone 到 package/luci/ 与 package/app-store-ui/ 子目录，实测这些包
+# 未被 buildroot 扫描，商店不会进入固件；且在 feeds install -a 之后才新增的
+# Makefile 容易被 prepare-tmpinfo 缓存跳过。feed 方式在 Install Feeds 阶段就
+# 完成安装，luci-lib-taskd / luci-lib-xterm / taskd 依赖会自动解析。
 
 # 在线用户
 git_sparse_clone main https://github.com/haiibo/packages luci-app-onliner
@@ -277,6 +279,11 @@ EOF
 # 强制选中 VMware Tools（防止被前置 defconfig 清除）
 cat >> .config <<EOF
 CONFIG_PACKAGE_open-vm-tools=y
+EOF
+
+# 强制选中 iStore 商店（防止被前置 defconfig 清除）
+cat >> .config <<EOF
+CONFIG_PACKAGE_luci-app-store=y
 EOF
 
 # 修复 tools/dwarves 在新版 CMake + Ninja 下的 RPATH 重链接错误（幂等，源码已修则自动跳过）

@@ -117,6 +117,8 @@ jobs:
     - name: Install Feeds
       run: |
         cd $OPENWRT_PATH
+        # 提前应用仓库里的 feeds.conf.default（含 istore feed），否则 feeds update -a 读不到
+        cp -f $GITHUB_WORKSPACE/feeds.conf.default feeds.conf.default
         ./scripts/feeds clean
         ./scripts/feeds update -a
         ./scripts/feeds install -a
@@ -151,6 +153,20 @@ jobs:
           exit 1
         fi
         echo "::notice::open-vm-tools 已选中，VMware Tools 会进入固件"
+
+        # 自检：iStore 商店及其依赖必须被选中（feed 安装或依赖解析失败时尽早报错）
+        if ! grep -q '^CONFIG_PACKAGE_luci-app-store=y' .config; then
+          echo "::error::luci-app-store 未被选中，iStore 商店不会进入固件"
+          grep -E '^CONFIG_PACKAGE_(luci-app-store|luci-lib-taskd|luci-lib-xterm|taskd|luci-compat)' .config || true
+          exit 1
+        fi
+        for pkg in luci-lib-taskd luci-lib-xterm taskd; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y" .config; then
+            echo "::error::${pkg} 未被选中，iStore 商店缺少依赖"
+            exit 1
+          fi
+        done
+        echo "::notice::iStore 商店已选中（luci-app-store / luci-lib-taskd / luci-lib-xterm / taskd）"
 
         # 自检：多线多拨与 MultiWAN 管理器必须不进入固件
         # luci-app-syncdial 依赖 luci-app-mwan3，三者需同时关闭，否则 defconfig 会递归拉回

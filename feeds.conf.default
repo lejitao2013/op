@@ -6,3 +6,6 @@ src-git telephony https://github.com/coolsnowwolf/telephony.git
 #src-git helloworld https://github.com/fw876/helloworld;master
 src-git daed https://github.com/kenzok8/openwrt-daede.git
 #src-git smpackage https://github.com/kenzok8/small-package.git
+
+# iStore 官方软件商店（官方推荐 feed 集成方式，跟随 main 分支更新）
+src-git istore https://github.com/linkease/istore;main
