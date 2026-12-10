@@ -168,6 +168,16 @@ jobs:
         done
         echo "::notice::iStore 商店已选中（luci-app-store / luci-lib-taskd / luci-lib-xterm / taskd）"
 
+        # 自检：iStoreOS 首页（quickstart 仪表盘）及其 Lua 兼容层必须被选中
+        for pkg in quickstart luci-app-quickstart luci-compat; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y" .config; then
+            echo "::error::${pkg} 未被选中，iStoreOS 首页不会进入固件"
+            grep -E '^CONFIG_PACKAGE_(quickstart|luci-app-quickstart|luci-compat|luci-app-store)=' .config || true
+            exit 1
+          fi
+        done
+        echo "::notice::iStoreOS 首页已选中（quickstart / luci-app-quickstart / luci-compat）"
+
         # 自检：多线多拨与 MultiWAN 管理器必须不进入固件
         # luci-app-syncdial 依赖 luci-app-mwan3，三者需同时关闭，否则 defconfig 会递归拉回
         for pkg in luci-app-syncdial luci-app-mwan3 luci-app-mwan3helper; do
