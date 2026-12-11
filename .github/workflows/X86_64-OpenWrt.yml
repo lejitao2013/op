@@ -139,6 +139,14 @@ jobs:
       run: |
         cd $OPENWRT_PATH
         make defconfig
+        # 自检：必须使用 opkg/ipk 打包路径。上游 USE_APK 默认 y，但 feed 里
+        # 仍有未适配 apk 的老写法，会让 apk mkpkg 在编译末尾报格式错误。
+        if grep -q '^CONFIG_USE_APK=y' .config; then
+          echo "::error::USE_APK 仍被启用，apk 打包格式会中断编译"
+          grep -E '^CONFIG_(USE_APK|PACKAGE_apk-openssl|PACKAGE_opkg)' .config || true
+          exit 1
+        fi
+        echo "::notice::使用 opkg/ipk 打包路径（USE_APK 已关闭）"
         # 自检：OpenAppFilter 的 LuCI 界面必须被选中，避免 Kconfig 递归依赖静默丢弃界面包
         if ! grep -q '^CONFIG_PACKAGE_luci-app-oaf=y' .config; then
           echo "::error::luci-app-oaf 未被选中，OpenAppFilter 界面不会进入固件"

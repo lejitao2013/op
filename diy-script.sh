@@ -16,6 +16,14 @@ rm -rf feeds/helloworld package/feeds/helloworld feeds/smpackage package/feeds/s
 python3 - <<'PY'
 from pathlib import Path
 
+# 该清理只在 apk 打包路径下需要；USE_APK 关闭时保持上游原样，
+# 避免改动 opkg 时代 Perl 包原有的版本标识。
+cfg = Path(".config")
+use_apk = cfg.exists() and "CONFIG_USE_APK=y" in cfg.read_text().splitlines()
+if not use_apk:
+    print("::notice::使用 opkg/ipk 打包路径，Perl 版本号无需修复")
+    raise SystemExit(0)
+
 fixed = 0
 for p in Path("feeds/packages").glob("**/perlmod.mk"):
     lines = p.read_text().splitlines(True)
