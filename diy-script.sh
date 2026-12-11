@@ -57,6 +57,32 @@ sed -i 's/192.168.1.1/192.168.50.1/g' package/base-files/files/bin/config_genera
 # 修改默认主机名（不能为纯数字，也不能使用中文）
 sed -i "/^uci commit system/i uci set system.@system[0].hostname='Openwrt'" package/lean/default-settings/files/zzz-default-settings
 
+# 自定义设备型号（LuCI 状态页 / iStoreOS 首页的「设备型号」）
+# x86 开机时 target/linux/x86/base-files/lib/preinit/01_sysinfo 会读取 DMI 的
+# sys_vendor + product_name 拼成 /tmp/sysinfo/model，procd 的 ubus system board
+# 再把它作为 model 字段提供给前端。这里只覆盖显示用的 model，board_name 仍由
+# 真实 DMI 生成（/etc/board.d/02_network 依赖它做机型匹配），避免中文被
+# sanitize_name_x86 转成连字符后影响网络配置。幂等执行。
+python3 - <<'PY'
+from pathlib import Path
+
+p = Path("target/linux/x86/base-files/lib/preinit/01_sysinfo")
+model = "铭凡-U820"
+marker = "# CUSTOM_DEVICE_MODEL"
+text = p.read_text(encoding="utf-8")
+if marker not in text:
+    anchor = "\tsanitize_name_x86 /tmp/sysinfo/model > /tmp/sysinfo/board_name\n"
+    if anchor not in text:
+        raise SystemExit("::error::01_sysinfo 结构变化，无法注入自定义设备型号")
+    text = text.replace(anchor, anchor +
+        "\t# CUSTOM_DEVICE_MODEL: 只覆盖显示型号，board_name 仍取自真实 DMI\n"
+        "\techo \"%s\" > /tmp/sysinfo/model\n" % model, 1)
+    p.write_text(text, encoding="utf-8")
+if 'echo "%s" > /tmp/sysinfo/model' % model not in text:
+    raise SystemExit("::error::自定义设备型号注入失败")
+print("::notice::自定义设备型号已生效: %s" % model)
+PY
+
 # 更改默认 Shell 为 zsh
 # sed -i 's/\/bin\/ash/\/usr\/bin\/zsh/g' package/base-files/files/etc/passwd
 
