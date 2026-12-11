@@ -207,7 +207,30 @@ jobs:
         mkdir -p files/etc/uci-defaults
         [ -f "$GITHUB_WORKSPACE/scripts/init-settings.sh" ] && cp "$GITHUB_WORKSPACE/scripts/init-settings.sh" files/etc/uci-defaults/99-init-settings
         echo -e "$(nproc) thread compile"
-        make -j$(nproc) || make -j1 || make -j1 V=s
+        # 编译输出全部落盘，控制台只回显末尾若干行：make -j1 V=s 会产生百万行
+        # 日志，容易打满 runner 的日志通道并触发 "lost communication"
+        # （Run 48705090182 因此丢失全部日志，job 在 Compile Firmware 被中断）。
+        set +e
+        make -j$(nproc) > build.log 2>&1
+        rc=$?
+        if [ $rc -ne 0 ]; then
+          tail -n 150 build.log
+          echo "::warning::并行编译失败，改用 make -j1 重试"
+          make -j1 >> build.log 2>&1
+          rc=$?
+        fi
+        if [ $rc -ne 0 ]; then
+          tail -n 150 build.log
+          echo "::warning::make -j1 仍失败，最后一次 make -j1 V=s 重试"
+          make -j1 V=s >> build.log 2>&1
+          rc=$?
+        fi
+        tail -n 150 build.log
+        set -e
+        if [ $rc -ne 0 ]; then
+          echo "::error::固件编译失败（完整日志见 build.log，上方为末尾 150 行）"
+          exit 1
+        fi
         # 自检：只查 .config 不够，包可能因依赖缺失在编译阶段被跳过
         # （Run 48594046399 中首页包只出现在 make download，未进入 compile）。
         # 包文件名随打包格式变化：opkg 是 <name>_<version>_<arch>.ipk，
@@ -239,6 +262,15 @@ jobs:
     - name: Check Space Usage
       if: (!cancelled())
       run: df -hT
+
+    - name: Upload Build Log On Failure
+      if: always() && steps.compile.outcome == 'failure'
+      uses: actions/upload-artifact@v4
+      with:
+        name: build-log-${{ github.run_number }}
+        path: ${{ env.OPENWRT_PATH }}/build.log
+        retention-days: 7
+        if-no-files-found: ignore
 
     - name: Upload Bin Directory
       if: steps.compile.outputs.status == 'success' && env.UPLOAD_BIN_DIR == 'true'
