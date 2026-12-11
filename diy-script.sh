@@ -67,7 +67,7 @@ python3 - <<'PY'
 from pathlib import Path
 
 p = Path("target/linux/x86/base-files/lib/preinit/01_sysinfo")
-model = "铭凡-U820"
+model = "铭凡——U820"
 marker = "# CUSTOM_DEVICE_MODEL"
 text = p.read_text(encoding="utf-8")
 if marker not in text:
