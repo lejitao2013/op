@@ -420,6 +420,17 @@ CONFIG_PACKAGE_luci-app-quickstart=y
 CONFIG_PACKAGE_luci-compat=y
 EOF
 
+# 强制选中 Tailscale 及 LuCI 界面（防止被前置 defconfig 清除）
+# 本体来自 coolsnowwolf/packages 的 net/tailscale（含 tailscaled 与 tailscale CLI 软链、
+# /etc/init.d/tailscale 与 /etc/config/tailscale），界面来自 coolsnowwolf/luci 的
+# luci-app-tailscale-community（LUCI_DEPENDS:=+tailscale +ip +luci-base，自带 rpcd ACL）。
+# 运行依赖 ca-bundle / ip-full / kmod-tun 均已在 configs/x86_64.config 中开启。
+cat >> .config <<EOF
+CONFIG_PACKAGE_tailscale=y
+CONFIG_PACKAGE_luci-app-tailscale-community=y
+CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn=y
+EOF
+
 # 修复 tools/dwarves 在新版 CMake + Ninja 下的 RPATH 重链接错误（幂等，源码已修则自动跳过）
 if [ -f tools/dwarves/Makefile ] && ! grep -q 'CMAKE_BUILD_WITH_INSTALL_RPATH=ON' tools/dwarves/Makefile; then
     echo 'CMAKE_HOST_OPTIONS += -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON' >> tools/dwarves/Makefile

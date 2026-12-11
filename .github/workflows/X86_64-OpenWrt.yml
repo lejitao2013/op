@@ -186,6 +186,21 @@ jobs:
         done
         echo "::notice::iStoreOS 首页已选中（quickstart / luci-app-quickstart / luci-compat）"
 
+        # 自检：Tailscale 本体与 LuCI 界面必须被选中
+        for pkg in tailscale luci-app-tailscale-community; do
+          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y" .config; then
+            echo "::error::${pkg} 未被选中，Tailscale 不会进入固件"
+            grep -E '^CONFIG_PACKAGE_(tailscale|luci-app-tailscale-community|luci-i18n-tailscale-community-zh-cn)=' .config || true
+            exit 1
+          fi
+        done
+        echo "::notice::Tailscale 已选中（tailscale / luci-app-tailscale-community）"
+        if grep -q '^CONFIG_PACKAGE_luci-i18n-tailscale-community-zh-cn=y' .config; then
+          echo "::notice::Tailscale 界面简体中文语言包已选中"
+        else
+          echo "::notice::Tailscale 界面简体中文语言包未生成（不影响功能，界面默认英文）"
+        fi
+
         # 自检：多线多拨与 MultiWAN 管理器必须不进入固件
         # luci-app-syncdial 依赖 luci-app-mwan3，三者需同时关闭，否则 defconfig 会递归拉回
         for pkg in luci-app-syncdial luci-app-mwan3 luci-app-mwan3helper; do
@@ -235,7 +250,7 @@ jobs:
         # （Run 48594046399 中首页包只出现在 make download，未进入 compile）。
         # 包文件名随打包格式变化：opkg 是 <name>_<version>_<arch>.ipk，
         # apk 是 <name>-<version>.apk；另外用 opkg 的 Packages 索引做兜底。
-        for pkg in quickstart luci-app-quickstart luci-app-store; do
+        for pkg in quickstart luci-app-quickstart luci-app-store tailscale luci-app-tailscale-community; do
           if grep -q '^CONFIG_USE_APK=y' .config; then
             pkgfile=$(find bin/packages -type f -name "${pkg}-*.apk" -print -quit)
           else
@@ -246,7 +261,7 @@ jobs:
             fi
           fi
           if [ -z "$pkgfile" ]; then
-            echo "::error::${pkg} 未生成包文件，iStoreOS 首页 / iStore 商店没有进入固件"
+            echo "::error::${pkg} 未生成包文件，对应的首页 / 商店 / Tailscale 功能没有进入固件"
             echo "::notice::诊断：bin/packages 目录与包文件样例"
             find bin/packages -maxdepth 2 -type d | head -20
             find bin/packages -type f \( -name '*.ipk' -o -name '*.apk' \) | head -20
@@ -254,7 +269,7 @@ jobs:
           fi
           echo "::notice::${pkg} 已产出：${pkgfile}"
         done
-        echo "::notice::首页与商店包文件已生成（quickstart / luci-app-quickstart / luci-app-store）"
+        echo "::notice::首页 / 商店 / Tailscale 包文件已生成（quickstart / luci-app-quickstart / luci-app-store / tailscale / luci-app-tailscale-community）"
         echo "status=success" >> $GITHUB_OUTPUT
         echo "DATE=$(date +"%Y-%m-%d %H:%M:%S")" >> $GITHUB_ENV
         echo "FILE_DATE=$(date +"%Y.%m.%d")" >> $GITHUB_ENV
