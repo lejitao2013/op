@@ -210,12 +210,26 @@ jobs:
         make -j$(nproc) || make -j1 || make -j1 V=s
         # 自检：只查 .config 不够，包可能因依赖缺失在编译阶段被跳过
         # （Run 48594046399 中首页包只出现在 make download，未进入 compile）。
-        # 这里确认 quickstart / luci-app-quickstart / luci-app-store 真的产出了包文件。
+        # 包文件名随打包格式变化：opkg 是 <name>_<version>_<arch>.ipk，
+        # apk 是 <name>-<version>.apk；另外用 opkg 的 Packages 索引做兜底。
         for pkg in quickstart luci-app-quickstart luci-app-store; do
-          if ! find bin/packages -maxdepth 3 -name "${pkg}-*" -print -quit | grep -q .; then
+          if grep -q '^CONFIG_USE_APK=y' .config; then
+            pkgfile=$(find bin/packages -type f -name "${pkg}-*.apk" -print -quit)
+          else
+            pkgfile=$(find bin/packages -type f -name "${pkg}_*.ipk" -print -quit)
+            if [ -z "$pkgfile" ]; then
+              idx=$(grep -rl --include=Packages "^Package: ${pkg}$" bin/packages 2>/dev/null | head -1)
+              [ -n "$idx" ] && pkgfile="${idx} (Packages 索引)"
+            fi
+          fi
+          if [ -z "$pkgfile" ]; then
             echo "::error::${pkg} 未生成包文件，iStoreOS 首页 / iStore 商店没有进入固件"
+            echo "::notice::诊断：bin/packages 目录与包文件样例"
+            find bin/packages -maxdepth 2 -type d | head -20
+            find bin/packages -type f \( -name '*.ipk' -o -name '*.apk' \) | head -20
             exit 1
           fi
+          echo "::notice::${pkg} 已产出：${pkgfile}"
         done
         echo "::notice::首页与商店包文件已生成（quickstart / luci-app-quickstart / luci-app-store）"
         echo "status=success" >> $GITHUB_OUTPUT
