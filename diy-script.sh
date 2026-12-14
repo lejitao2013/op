@@ -170,6 +170,26 @@ rm -f /tmp/luci-indexcache /tmp/luci-indexcache.*
 exit 0
 EOF
 
+# -------------------------------------------------------------------
+# iStore 商店在 25.12 的依赖适配：linkease/istore 的 LUCI_DEPENDS 里还带着
+# "+libuci-lua"（Lua UCI 绑定），但 iStoreOS 25.12 的 luci feed 已全面 ucode
+# 化，既没有 libuci-lua 也没有 luci-lua-runtime。Kconfig 会生成指向未定义
+# 符号的 select，导致 defconfig 静默丢弃 CONFIG_PACKAGE_luci-app-store
+# （Run 49307702514 在 5 分钟自检处即因此失败）。换成官方 README 要求的
+# +luci-compat（19.07+ 集成 iStore 的必需依赖），其余依赖保持不变。
+# -------------------------------------------------------------------
+STORE_MK="feeds/store/luci/luci-app-store/Makefile"
+if [ ! -f "$STORE_MK" ]; then
+    echo "::error::未找到 $STORE_MK，iStore 商店依赖无法适配"
+    exit 1
+fi
+sed -i 's/+libuci-lua/+luci-compat/g' "$STORE_MK"
+if grep -q 'libuci-lua' "$STORE_MK"; then
+    echo "::error::$STORE_MK 仍含 25.12 不存在的 +libuci-lua 依赖"
+    exit 1
+fi
+echo "::notice::iStore 商店依赖已适配 25.12（+libuci-lua -> +luci-compat）"
+
 # 新增的 package/ 目录必须清掉 tmpinfo 缓存才会被 buildroot 扫描到
 rm -rf tmp
 ./scripts/feeds install -a
