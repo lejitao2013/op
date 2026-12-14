@@ -180,6 +180,8 @@ jobs:
           grep -n 'luci-app-store' .config || true
           echo "::notice::诊断：商店 Makefile 依赖行"
           grep -n 'LUCI_DEPENDS\|EXTRA_DEPENDS\|PKG_NAME\|include ' feeds/store/luci/luci-app-store/Makefile || true
+          echo "::notice::诊断：传递依赖相关符号"
+          grep -E '^#? ?CONFIG_(PACKAGE_TAR_XZ|PACKAGE_xz-utils|LIBCURL_LDAP|USE_GLIBC|PACKAGE_curl|PACKAGE_tar|PACKAGE_luci-lua-runtime)' .config || true
           exit 1
         fi
         for pkg in luci-lib-taskd luci-lib-xterm taskd; do

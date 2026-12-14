@@ -183,12 +183,31 @@ if [ ! -f "$STORE_MK" ]; then
     echo "::error::未找到 $STORE_MK，iStore 商店依赖无法适配"
     exit 1
 fi
-sed -i 's/+libuci-lua/+luci-compat/g' "$STORE_MK"
+# 收敛整个 LUCI_DEPENDS（不只是 +libuci-lua）：+curl / +tar 会把这两个包
+# 自身的依赖传递成 Kconfig 的 "depends on !(PACKAGE_TAR_XZ) || PACKAGE_xz-utils"
+# 和 "depends on !(LIBCURL_LDAP && USE_GLIBC) || USE_GLIBC"，条件不满足时
+# PACKAGE_luci-app-store 直接不可见（Run 49313136673 的 Kconfig 诊断确认）。
+# curl / tar 改由 configs/x86_64.config 显式选中，运行期依赖不受影响。
+sed -i 's/^LUCI_DEPENDS:=.*/LUCI_DEPENDS:=+luci-compat +mount-utils +luci-lib-taskd/' "$STORE_MK"
 if grep -q 'libuci-lua' "$STORE_MK"; then
     echo "::error::$STORE_MK 仍含 25.12 不存在的 +libuci-lua 依赖"
     exit 1
 fi
-echo "::notice::iStore 商店依赖已适配 25.12（+libuci-lua -> +luci-compat）"
+grep -q '^LUCI_DEPENDS:=+luci-compat +mount-utils +luci-lib-taskd$' "$STORE_MK" || {
+    echo "::error::$STORE_MK 依赖收敛失败"
+    exit 1
+}
+echo "::notice::iStore 商店依赖已收敛（去掉 +libuci-lua / +curl / +tar）"
+
+# luci.mk 会给所有带 luasrc/ 的 LuCI 包追加 +luci-lua-runtime，但 25.12 的
+# luci feed 里没有这个包（luci-compat 自己也是依赖它）。未定义的 select 目标
+# 会让 Kconfig 处于异常状态（日志里有 recursive dependency detected）。
+# 统一换成确实存在的兼容层 +luci-compat，对首页包同样生效。
+LUCI_MK="feeds/luci/luci.mk"
+if [ -f "$LUCI_MK" ] && grep -q 'LUCI_DEPENDS += +luci-lua-runtime' "$LUCI_MK"; then
+    sed -i 's/LUCI_DEPENDS += +luci-lua-runtime/LUCI_DEPENDS += +luci-compat/' "$LUCI_MK"
+    echo "::notice::luci.mk 的 +luci-lua-runtime 已替换为 +luci-compat"
+fi
 
 # 新增的 package/ 目录必须清掉 tmpinfo 缓存才会被 buildroot 扫描到
 rm -rf tmp
