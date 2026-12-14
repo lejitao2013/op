@@ -173,6 +173,13 @@ jobs:
         if ! grep -q '^CONFIG_PACKAGE_luci-app-store=y' .config; then
           echo "::error::luci-app-store 未被选中，iStore 商店不会进入固件"
           grep -E '^CONFIG_PACKAGE_(luci-app-store|luci-lib-taskd|luci-lib-xterm|taskd|luci-compat)' .config || true
+          # 诊断：打印 Kconfig 符号定义与 Makefile 依赖，便于定位为何被 defconfig 丢弃
+          echo "::notice::诊断：tmp/.config-package.in 中 PACKAGE_luci-app-store 定义"
+          grep -A 22 -B 2 'config PACKAGE_luci-app-store$' tmp/.config-package.in || true
+          echo "::notice::诊断：.config 中 luci-app-store 相关行"
+          grep -n 'luci-app-store' .config || true
+          echo "::notice::诊断：商店 Makefile 依赖行"
+          grep -n 'LUCI_DEPENDS\|EXTRA_DEPENDS\|PKG_NAME\|include ' feeds/store/luci/luci-app-store/Makefile || true
           exit 1
         fi
         for pkg in luci-lib-taskd luci-lib-xterm taskd; do
