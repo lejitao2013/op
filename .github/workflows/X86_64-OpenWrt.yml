@@ -10,8 +10,8 @@ permissions:
   contents: write
 
 env:
-  REPO_URL: https://github.com/coolsnowwolf/lede
-  REPO_BRANCH: master
+  REPO_URL: https://github.com/istoreos/istoreos
+  REPO_BRANCH: istoreos-25.12
   CONFIG_FILE: configs/x86_64.config
   DIY_SCRIPT: diy-script.sh
   CLASH_KERNEL: amd64
@@ -147,13 +147,20 @@ jobs:
           exit 1
         fi
         echo "::notice::使用 opkg/ipk 打包路径（USE_APK 已关闭）"
-        # 自检：OpenAppFilter 的 LuCI 界面必须被选中，避免 Kconfig 递归依赖静默丢弃界面包
-        if ! grep -q '^CONFIG_PACKAGE_luci-app-oaf=y' .config; then
-          echo "::error::luci-app-oaf 未被选中，OpenAppFilter 界面不会进入固件"
-          grep -E 'CONFIG_PACKAGE_(luci-app-oaf|appfilter|kmod-oaf)' .config || true
+        # 自检：目标必须是 x86_64，且 iStoreOS 的 store / third feed 已安装
+        if ! grep -q '^CONFIG_TARGET_x86_64=y' .config; then
+          echo "::error::目标不是 x86_64，配置或源码来源不正确"
+          grep -E '^CONFIG_TARGET_(x86|x86_64|BOARD|SUBTARGET)' .config || true
           exit 1
         fi
-        echo "::notice::luci-app-oaf 已选中，OpenAppFilter 界面会进入固件"
+        for feed in store third; do
+          if ! grep -q "^CONFIG_FEED_${feed}=y" .config; then
+            echo "::error::${feed} feed 未安装，请检查 feeds.conf.default 与 Install Feeds 步骤"
+            grep -E '^CONFIG_FEED_' .config || true
+            exit 1
+          fi
+        done
+        echo "::notice::源码为 iStoreOS 25.12 / x86_64，store 与 third feed 已安装"
 
         # 自检：VMware Tools 必须被选中，避免依赖解析静默丢弃
         if ! grep -q '^CONFIG_PACKAGE_open-vm-tools=y' .config; then
@@ -201,16 +208,6 @@ jobs:
           echo "::notice::Tailscale 界面简体中文语言包未生成（不影响功能，界面默认英文）"
         fi
 
-        # 自检：多线多拨与 MultiWAN 管理器必须不进入固件
-        # luci-app-syncdial 依赖 luci-app-mwan3，三者需同时关闭，否则 defconfig 会递归拉回
-        for pkg in luci-app-syncdial luci-app-mwan3 luci-app-mwan3helper; do
-          if grep -q "^CONFIG_PACKAGE_${pkg}=y" .config; then
-            echo "::error::${pkg} 仍被选中，多线多拨 / MultiWAN 管理器未成功取消"
-            grep -E '^CONFIG_PACKAGE_(luci-app-syncdial|luci-app-mwan3|luci-app-mwan3helper)=' .config || true
-            exit 1
-          fi
-        done
-        echo "::notice::多线多拨与 MultiWAN 管理器已取消（syncdial / mwan3 / helper 均未选中）"
         make download -j8
         find dl -size -1024c -exec ls -l {} \;
         find dl -size -1024c -exec rm -f {} \;
@@ -298,13 +295,8 @@ jobs:
       if: steps.compile.outputs.status == 'success'
       run: |
         cd $OPENWRT_PATH/bin/targets/*/*
-        # 验收：官方 OpenAppFilter 自带的 rpcd ACL 授权文件必须进入 rootfs（App / OPAssistant 管理必需）
-        OAF_ACL_HIT="$(find $OPENWRT_PATH/build_dir -maxdepth 10 -path '*/root-*/usr/share/rpcd/acl.d/luci-app-oaf.json' -print -quit 2>/dev/null || true)"
-        if [ -n "$OAF_ACL_HIT" ]; then
-          echo "::notice::OAF ACL 授权文件已进入 rootfs，App 管理可用: $OAF_ACL_HIT"
-        else
-          echo "::warning::未在 rootfs 中找到 OAF ACL 授权文件，App 管理可能不可用"
-        fi
+        # 诊断：列出 rootfs 中的 rpcd ACL 授权文件（首页 / 商店 / Tailscale 管理用）
+        find $OPENWRT_PATH/build_dir -maxdepth 10 -path '*/root-*/usr/share/rpcd/acl.d/*.json' -printf '%f\n' 2>/dev/null | sort -u | head -30 || true
         cat sha256sums
         cp $OPENWRT_PATH/.config build.config
         mkdir -p packages
@@ -378,7 +370,7 @@ jobs:
         artifacts: ${{ env.FIRMWARE_PATH }}/*combined-efi.img.gz,${{ env.FIRMWARE_PATH }}/*combined.img.gz,${{ env.FIRMWARE_PATH }}/*sysupgrade.img.gz,${{ env.FIRMWARE_PATH }}/*Packages.tar.gz
         removeArtifacts: true
         body: |
-          **This is OpenWrt Firmware for ${{ env.FIRMWARE_TAG }}**
+          **This is iStoreOS Firmware for ${{ env.FIRMWARE_TAG }}**
           ### 📒 固件信息
           - 💻 平台架构: ${{ env.DEVICE_TARGET }}-${{ env.DEVICE_SUBTARGET }}
           - ⚽ 固件源码: ${{ env.REPO_URL }}
