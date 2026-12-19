@@ -176,16 +176,6 @@ jobs:
         done
         echo "::notice::iStore 商店已选中（luci-app-store / luci-lib-taskd / luci-lib-xterm / taskd）"
 
-        # 自检：iStoreOS 首页（quickstart 仪表盘）及其 Lua 兼容层必须被选中
-        for pkg in quickstart luci-app-quickstart luci-compat; do
-          if ! grep -q "^CONFIG_PACKAGE_${pkg}=y" .config; then
-            echo "::error::${pkg} 未被选中，iStoreOS 首页不会进入固件"
-            grep -E '^CONFIG_PACKAGE_(quickstart|luci-app-quickstart|luci-compat|luci-app-store)=' .config || true
-            exit 1
-          fi
-        done
-        echo "::notice::iStoreOS 首页已选中（quickstart / luci-app-quickstart / luci-compat）"
-
         # 自检：Tailscale 本体与 LuCI 界面必须被选中
         for pkg in tailscale luci-app-tailscale-community; do
           if ! grep -q "^CONFIG_PACKAGE_${pkg}=y" .config; then
@@ -246,11 +236,10 @@ jobs:
           echo "::error::固件编译失败（完整日志见 build.log，上方为末尾 150 行）"
           exit 1
         fi
-        # 自检：只查 .config 不够，包可能因依赖缺失在编译阶段被跳过
-        # （Run 48594046399 中首页包只出现在 make download，未进入 compile）。
+        # 自检：只查 .config 不够，包可能因依赖缺失在编译阶段被跳过。
         # 包文件名随打包格式变化：opkg 是 <name>_<version>_<arch>.ipk，
         # apk 是 <name>-<version>.apk；另外用 opkg 的 Packages 索引做兜底。
-        for pkg in quickstart luci-app-quickstart luci-app-store tailscale luci-app-tailscale-community; do
+        for pkg in luci-app-store tailscale luci-app-tailscale-community; do
           if grep -q '^CONFIG_USE_APK=y' .config; then
             pkgfile=$(find bin/packages -type f -name "${pkg}-*.apk" -print -quit)
           else
@@ -261,7 +250,7 @@ jobs:
             fi
           fi
           if [ -z "$pkgfile" ]; then
-            echo "::error::${pkg} 未生成包文件，对应的首页 / 商店 / Tailscale 功能没有进入固件"
+            echo "::error::${pkg} 未生成包文件，对应的商店 / Tailscale 功能没有进入固件"
             echo "::notice::诊断：bin/packages 目录与包文件样例"
             find bin/packages -maxdepth 2 -type d | head -20
             find bin/packages -type f \( -name '*.ipk' -o -name '*.apk' \) | head -20
@@ -269,7 +258,7 @@ jobs:
           fi
           echo "::notice::${pkg} 已产出：${pkgfile}"
         done
-        echo "::notice::首页 / 商店 / Tailscale 包文件已生成（quickstart / luci-app-quickstart / luci-app-store / tailscale / luci-app-tailscale-community）"
+        echo "::notice::商店 / Tailscale 包文件已生成（luci-app-store / tailscale / luci-app-tailscale-community）"
         echo "status=success" >> $GITHUB_OUTPUT
         echo "DATE=$(date +"%Y-%m-%d %H:%M:%S")" >> $GITHUB_ENV
         echo "FILE_DATE=$(date +"%Y.%m.%d")" >> $GITHUB_ENV

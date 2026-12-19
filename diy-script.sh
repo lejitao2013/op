@@ -57,7 +57,7 @@ sed -i 's/192.168.1.1/192.168.50.1/g' package/base-files/files/bin/config_genera
 # 修改默认主机名（不能为纯数字，也不能使用中文）
 sed -i "/^uci commit system/i uci set system.@system[0].hostname='Openwrt'" package/lean/default-settings/files/zzz-default-settings
 
-# 自定义设备型号（LuCI 状态页 / iStoreOS 首页的「设备型号」）
+# 自定义设备型号（LuCI 状态页的「设备型号」）
 # x86 开机时 target/linux/x86/base-files/lib/preinit/01_sysinfo 会读取 DMI 的
 # sys_vendor + product_name 拼成 /tmp/sysinfo/model，procd 的 ubus system board
 # 再把它作为 model 字段提供给前端。这里只覆盖显示用的 model，board_name 仍由
@@ -212,70 +212,9 @@ git clone --depth=1 https://github.com/sbwml/luci-app-mosdns -b v5 package/mosdn
 # git clone --depth=1 https://github.com/sbwml/packages_lang_golang feeds/packages/lang/golang
 # git clone --depth=1 https://github.com/sbwml/luci-app-alist package/alist
 
-# DDNS.to + iStoreOS 首页（quickstart 仪表盘）与网络向导
-git_sparse_clone main https://github.com/linkease/nas-packages-luci luci/luci-app-ddnsto luci/luci-app-quickstart
-git_sparse_clone master https://github.com/linkease/nas-packages network/services/ddnsto network/services/quickstart
-
-# -------------------------------------------------------------------
-# iStoreOS 首页：集成 quickstart 仪表盘，并隔离 DNS / DHCP 副作用
-# -------------------------------------------------------------------
-QS_DIR="package/quickstart"
-QS_LUCI="package/luci-app-quickstart"
-if [ ! -f "$QS_DIR/Makefile" ] || [ ! -f "$QS_LUCI/Makefile" ]; then
-    echo "::error::quickstart 源码拉取失败，iStoreOS 首页不会进入固件"
-    exit 1
-fi
-
-# quickstart 是 iStoreOS 的预编译二进制，原 DEPENDS 是带续行的两行且带
-# smartd / mdadm / parted 等 NAS 组件，Lean 的 packages feed 未必全部提供；
-# 缺依赖时 defconfig 会静默丢弃整个包。这里收敛为首页运行必需且 Lean
-# 源码确定存在的依赖（用 python 整块替换，避免残留孤立续行破坏 Makefile）。
-python3 - <<'PY'
-p = "package/quickstart/Makefile"
-lines = open(p).read().splitlines(True)
-out, i = [], 0
-while i < len(lines):
-    if lines[i].lstrip().startswith("DEPENDS:="):
-        out.append("  DEPENDS:=@(x86_64||aarch64||arm) +bash +mount-utils +block-mount +ip-full +ubus +uci\n")
-        i += 1
-        while i < len(lines) and lines[i].lstrip().startswith("+"):
-            i += 1
-        continue
-    out.append(lines[i])
-    i += 1
-open(p, "w").writelines(out)
-PY
-
-# 两个 controller 都是老式 Lua 模块（module(..., package.seeall)），
-# LuCI 24.10+ 默认 ucode 化，必须由 luci-compat 提供兼容层。
-sed -i 's/^LUCI_DEPENDS:=.*/LUCI_DEPENDS:=+quickstart +luci-app-store +luci-compat/' "$QS_LUCI/Makefile"
-
-# 让 admin/quickstart 排到 admin 节点第一位：LuCI 访问根路径时会跳到
-# firstchild（order 最小的子节点），这就是 iStoreOS 首页的落地方式。
-sed -i 's/_("QuickStart"), 1)/_("QuickStart"), 0)/' "$QS_LUCI/luasrc/controller/quickstart.lua"
-
-# 隔离 DNS：startdhns 在 WAN ifup 时调用 quickstart ifaceEvent / uciChange，
-# 会介入 DHCP / DNS 配置，与现有 OpenClash + PassWall 的分流冲突。
-# 保留文件占位（Makefile install 会拷贝它们），但把逻辑置空并禁止自启。
-cat > "$QS_DIR/files/startdhns.init" <<'EOF'
-#!/bin/sh /etc/rc.common
-START=93
-USE_PROCD=1
-start_service() { :; }
-EOF
-printf '#!/bin/sh\nexit 0\n' > "$QS_DIR/files/startdhns.hotplug"
-
-# 首次开机就启用主页服务；上游的 uci-default 只在 PKG_UPGRADE=1 时 enable，
-# 新刷固件不会自启，首页 controller 里的 pgrep quickstart 判断会失败。
-cat > "$QS_DIR/files/quickstart.uci-default" <<'EOF'
-#!/bin/sh
-mkdir -p /var/run/quickstart
-/etc/init.d/quickstart enable
-/etc/init.d/quickstart start
-[ -x /etc/init.d/startdhns ] && /etc/init.d/startdhns disable
-rm -f /tmp/luci-indexcache /tmp/luci-indexcache.*
-exit 0
-EOF
+# DDNS.to（保留源码，配置中未选中）
+git_sparse_clone main https://github.com/linkease/nas-packages-luci luci/luci-app-ddnsto
+git_sparse_clone master https://github.com/linkease/nas-packages network/services/ddnsto
 
 # iStore 官方商店改由 feeds.conf.default 的 istore feed 提供（官方推荐集成方式）。
 # 旧写法把包 clone 到 package/luci/ 与 package/app-store-ui/ 子目录，实测这些包
@@ -413,10 +352,8 @@ cat >> .config <<EOF
 CONFIG_PACKAGE_luci-app-store=y
 EOF
 
-# 强制选中 iStoreOS 首页三件套（防止被前置 defconfig 清除）
+# 保留 Lua 兼容层（部分老式 LuCI 界面仍需要；iStoreOS 首页已取消）
 cat >> .config <<EOF
-CONFIG_PACKAGE_quickstart=y
-CONFIG_PACKAGE_luci-app-quickstart=y
 CONFIG_PACKAGE_luci-compat=y
 EOF
 
